@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getPrizes, addHistory } from "../api";
+import { getHadiah, addPemenang, reduceHadiahStock } from "../api/api";
 
 export default function SpinWheel({ onNewWinner }) {
   const canvasRef = useRef(null);
@@ -7,15 +7,36 @@ export default function SpinWheel({ onNewWinner }) {
   const [spinning, setSpinning] = useState(false);
   const [angle, setAngle] = useState(0);
   const [winner, setWinner] = useState(null);
+  const [isDarkMode, setIsDarkMode] = useState(
+    document.body.classList.contains("dark")
+  );
 
-  const playerName = localStorage.getItem("id_pelanggan") || "Guest";
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const playerName = user?.username || "Guest";
+  const kdLayanan = user?.kd_layanan || "default";
 
+  // === Mode gelap/terang ===
   useEffect(() => {
-    getPrizes()
-      .then((res) => setPrizes(res.data))
-      .catch(console.error);
+    const observer = new MutationObserver(() => {
+      setIsDarkMode(document.body.classList.contains("dark"));
+    });
+    observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
   }, []);
 
+  // === Ambil data hadiah dari API admin ===
+  useEffect(() => {
+    getHadiah()
+      .then((res) => {
+        const hadiah = Array.isArray(res.data) ? res.data : [];
+        setPrizes(hadiah);
+      })
+      .catch((err) => {
+        console.error("Gagal ambil data hadiah:", err);
+      });
+  }, []);
+
+  // === Gambar roda ===
   useEffect(() => {
     if (!prizes.length) return;
     const canvas = canvasRef.current;
@@ -38,36 +59,35 @@ export default function SpinWheel({ onNewWinner }) {
     ];
 
     prizes.forEach((prize, i) => {
-      const angleStart = arc * i + angle;
-
+      const start = arc * i + angle;
       ctx.beginPath();
       ctx.fillStyle = colors[i % colors.length];
       ctx.moveTo(radius, radius);
-      ctx.arc(radius, radius, radius, angleStart, angleStart + arc);
+      ctx.arc(radius, radius, radius, start, start + arc);
       ctx.fill();
 
       ctx.save();
       ctx.translate(radius, radius);
-      ctx.rotate(angleStart + arc / 2);
+      ctx.rotate(start + arc / 2);
       ctx.textAlign = "center";
-      ctx.fillStyle = "#000";
-
-      // Perbaikan agar tulisan panjang tidak terpotong
+      ctx.fillStyle = isDarkMode ? "#f9fafb" : "#111827";
       ctx.font = "bold 14px sans-serif";
-      let words = prize.name.split(" ");
+
+      const text = prize.nama || "Hadiah";
+      let words = text.split(" ");
       if (words.length > 1) {
-        ctx.fillText(words[0], radius - 50, -10); // baris pertama
-        ctx.fillText(words.slice(1).join(" "), radius - 50, 8); // baris kedua
+        ctx.fillText(words[0], radius - 60, -10);
+        ctx.fillText(words.slice(1).join(" "), radius - 60, 8);
       } else {
-        ctx.fillText(prize.name, radius - 50, -5);
+        ctx.fillText(text, radius - 60, -5);
       }
 
       ctx.font = "12px sans-serif";
-      ctx.fillText(`stok: ${prize.stock}`, radius - 50, 25);
-
+      ctx.fillText(`stok: ${prize.stok}`, radius - 60, 25);
       ctx.restore();
     });
 
+    // gambar logo di tengah
     const img = new Image();
     img.src = "/logo-spin.jpg";
     img.onload = () => {
@@ -85,14 +105,16 @@ export default function SpinWheel({ onNewWinner }) {
         imgRadius * 2
       );
       ctx.restore();
+
       ctx.beginPath();
       ctx.arc(radius, radius, imgRadius, 0, 2 * Math.PI);
       ctx.strokeStyle = "#fff";
       ctx.lineWidth = 4;
       ctx.stroke();
     };
-  }, [prizes, angle]);
+  }, [prizes, angle, isDarkMode]);
 
+  // === Fungsi spin ===
   const spin = () => {
     if (spinning || !prizes.length) return;
     setSpinning(true);
@@ -126,22 +148,27 @@ export default function SpinWheel({ onNewWinner }) {
         const index = Math.floor(adjusted / segment);
         const prize = prizes[index];
 
-        addHistory({ winner_name: playerName, prize_name: prize.name })
-          .then(() =>
+        // === Simpan pemenang & update stok ke API admin ===
+        addPemenang({
+          id_gundala: Number(user?.kode_user) || Math.floor(Math.random() * 10000),
+          nama_barang: prize.nama,
+          kd_layanan: kdLayanan,
+        })
+          .then(async () => {
+            await reduceHadiahStock(prize.id, 1);
             onNewWinner?.({
               winner_name: playerName,
-              prize_name: prize.name,
+              prize_name: prize.nama,
               date: new Date().toISOString(),
-            })
-          )
-          .catch(console.error);
-
-        setWinner(prize);
-
-        const winSound = new Audio("/selamat.mp3");
-        winSound.play();
-
-        setSpinning(false);
+            });
+            setWinner(prize);
+            const winSound = new Audio("/selamat.mp3");
+            winSound.play();
+          })
+          .catch((err) => {
+            console.error("Gagal menyimpan pemenang:", err);
+          })
+          .finally(() => setSpinning(false));
       }
     };
 
@@ -149,15 +176,24 @@ export default function SpinWheel({ onNewWinner }) {
   };
 
   return (
-    <div className="flex flex-col items-center space-y-4 p-4 sm:p-8 bg-white rounded-lg shadow-lg w-full max-w-5xl">
-      <h2 className="text-black font-bold text-lg">Spin Wheel</h2>
+    <div
+      className={`flex flex-col items-center space-y-4 p-4 sm:p-8 rounded-lg shadow-lg w-full max-w-5xl ${
+        isDarkMode ? "bg-[#1f2937] text-white" : "bg-white text-black"
+      }`}
+    >
+      <h2 className="font-bold text-lg">Spin Wheel</h2>
 
       <div className="relative">
         <canvas
           ref={canvasRef}
           width={400}
           height={400}
-          style={{ border: "4px solid #333", borderRadius: "50%" }}
+          style={{
+            border: `4px solid ${isDarkMode ? "#f9fafb" : "#333"}`,
+            borderRadius: "50%",
+            background: isDarkMode ? "#111827" : "#f8fafc",
+            transition: "background 0.3s, color 0.3s",
+          }}
         />
         <div
           className="absolute left-1/2 -translate-x-1/2 -top-3"
@@ -166,12 +202,12 @@ export default function SpinWheel({ onNewWinner }) {
             height: 0,
             borderLeft: "20px solid transparent",
             borderRight: "20px solid transparent",
-            borderTop: "30px solid red",
+            borderTop: `30px solid ${isDarkMode ? "#f9fafb" : "red"}`,
           }}
         />
       </div>
 
-      <div className="flex flex-wrap justify-center gap-4 text-sm text-black">
+      <div className="flex flex-wrap justify-center gap-4 text-sm">
         <span>Total Hadiah: {prizes.length}</span>
         <span>Bobot = stok</span>
       </div>
@@ -190,11 +226,15 @@ export default function SpinWheel({ onNewWinner }) {
 
       {winner && (
         <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50">
-          <div className="bg-white p-6 rounded-lg shadow-lg text-center animate-fadeIn w-[90%] max-w-sm">
+          <div
+            className={`p-6 rounded-lg shadow-lg text-center animate-fadeIn w-[90%] max-w-sm ${
+              isDarkMode ? "bg-[#1f2937] text-white" : "bg-white text-black"
+            }`}
+          >
             <div className="text-green-600 text-4xl mb-2">✔</div>
             <h2 className="text-xl font-bold mb-2">Selamat!</h2>
             <p>
-              Anda mendapatkan hadiah: <b>{winner.name}</b>
+              Anda mendapatkan hadiah: <b>{winner.nama}</b>
             </p>
             <button
               onClick={() => setWinner(null)}

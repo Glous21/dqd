@@ -1,1 +1,73 @@
 @import "tailwindcss";
+
+/* ---------------- LIGHT MODE ---------------- */
+body.light {
+  background: #f8fafc;
+  color: #111827;
+}
+
+body.light button {
+  background-color: #f9f9f9;
+  color: #111827;
+}
+
+body.light .card {
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .08);
+}
+
+body.light .header {
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .05);
+}
+
+body.light .table th,
+body.light .table td {
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* ---------------- DARK MODE ---------------- */
+body.dark {
+  background: #111827;
+  color: #f9fafb;
+}
+
+body.dark button {
+  background-color: #1f2937;
+  color: #f9fafb;
+}
+
+body.dark .card {
+  background: #1f2937;
+  color: #f9fafb;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
+}
+
+body.dark .header {
+  background: #1f2937;
+  color: #f9fafb;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
+}
+
+body.dark .table th,
+body.dark .table td {
+  border-bottom: 1px solid #374151;
+}
+
+/* ---------------- GENERIC ELEMENTS ---------------- */
+.card {
+  border-radius: 12px;
+  padding: 16px;
+  transition: background 0.3s, color 0.3s;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th,
+.table td {
+  padding: 8px;
+}

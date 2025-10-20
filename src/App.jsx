@@ -1,52 +1,95 @@
+// src/App.jsx
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { useState, useEffect } from "react";
 
 import SpinWheel from "./components/SpinWheel";
 import WinnerTable from "./components/WinnerTable";
-import { getHistory } from "./api";
-import Login from "./components/LoginForm";
+// ❌ ganti import yang salah
+// import { getHistory } from "./api/api";
+import { getPemenang } from "./api/api"; // ✅ perbaikan
+import Login from "./components/Login";
 
 function Home({ onLogout }) {
   const [history, setHistory] = useState([]);
+  const [darkMode, setDarkMode] = useState(() => {
+    return localStorage.getItem("theme") === "dark";
+  });
+
+  const user = JSON.parse(localStorage.getItem("user")); // ambil info user login
 
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const { data } = await getHistory();
+        // ❌ sebelumnya getHistory()
+        // const { data } = await getHistory();
+        const { data } = await getPemenang(); // ✅ perbaikan
         setHistory(data);
       } catch (err) {
-        console.error(err);
+        console.error("Gagal ambil history:", err);
       }
     };
     fetchHistory();
   }, []);
 
+  useEffect(() => {
+    if (darkMode) {
+      document.body.classList.remove("light");
+      document.body.classList.add("dark");
+      localStorage.setItem("theme", "dark");
+    } else {
+      document.body.classList.remove("dark");
+      document.body.classList.add("light");
+      localStorage.setItem("theme", "light");
+    }
+  }, [darkMode]);
+
   const handleNewWinner = (winner) => setHistory((prev) => [winner, ...prev]);
 
   return (
-    <div className="min-h-screen bg-gray-100 p-4 flex flex-col items-center">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full max-w-5xl mb-6 space-y-4 sm:space-y-0">
-        {/* Logo */}
-        <img
-          src="/logo-kapten.png"
-          alt="Kapten Naratel"
-          className="h-12 sm:h-16 w-auto mx-auto sm:mx-0"
-        />
+    <div className="min-h-screen p-4 flex flex-col items-center">
+      {/* Header */}
+      <div className="w-full max-w-5xl mb-6 grid grid-cols-3 items-center">
+        {/* Logo kiri */}
+        <div className="flex justify-start">
+          <img
+            src="/logo-kapten.png"
+            alt="Kapten Naratel"
+            className="h-12 sm:h-16 w-auto"
+          />
+        </div>
 
-        {/* Judul agak ditengah */}
-        <h1 className="text-2xl sm:text-3xl font-bold flex-1 text-center">
+        {/* Judul tengah */}
+        <h1 className="text-2xl sm:text-3xl font-bold text-center">
           Spin Wheel Kapten Naratel
         </h1>
 
-        {/* Tombol Logout */}
-        <button
-          onClick={onLogout}
-          className="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600 mx-auto sm:mx-0"
-        >
-          Logout
-        </button>
+        {/* Tombol kanan */}
+        <div className="flex gap-2 justify-end">
+          <button
+            onClick={() => setDarkMode((v) => !v)}
+            className="bg-gray-500 text-white px-2 py-1 text-sm rounded hover:bg-gray-600"
+          >
+            {darkMode ? "🌞 Light" : "🌙 Dark"}
+          </button>
+
+          <button
+            onClick={onLogout}
+            className="bg-red-500 text-white px-3 py-1 text-sm rounded hover:bg-red-600"
+          >
+            Logout
+          </button>
+        </div>
       </div>
 
+      {/* Info kd_layanan aktif */}
+      {user?.kd_layanan && (
+        <div className="mb-4 text-sm text-gray-600">
+          <span className="font-semibold">Kode Layanan:</span>{" "}
+          <span className="text-orange-600">{user.kd_layanan}</span>
+        </div>
+      )}
+
+      {/* Komponen utama */}
       <SpinWheel onNewWinner={handleNewWinner} />
       <WinnerTable history={history} />
     </div>
@@ -54,11 +97,15 @@ function Home({ onLogout }) {
 }
 
 export default function App() {
-  const [user, setUser] = useState(localStorage.getItem("id_pelanggan") || null);
+  // ambil data user (username + kd_layanan)
+  const [user, setUser] = useState(
+    JSON.parse(localStorage.getItem("user")) || null
+  );
 
-  const handleLogin = (id) => setUser(id);
+  const handleLogin = (data) => setUser(data);
+
   const handleLogout = () => {
-    localStorage.removeItem("id_pelanggan");
+    localStorage.removeItem("user");
     setUser(null);
   };
 
